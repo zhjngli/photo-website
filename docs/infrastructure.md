@@ -58,7 +58,7 @@ Current Netlify UI-managed operational config:
 
 ### Runtime expectations
 
-- [`package.json`](../package.json) declares `"node": "^20.9.0 || >=22.0.0"`
+- [`package.json`](../package.json) declares `"node": ">=22.15.0"` because webpack-dev-server 6 requires Node 22.15 or newer
 - Netlify is pinned to `NODE_VERSION = "22"` in [`netlify.toml`](../netlify.toml)
 - There is intentionally no `.nvmrc` file right now
 
@@ -73,7 +73,7 @@ Current runtime policy:
 | --- | --- | --- | --- | --- |
 | `webpack` | Main bundler | [`webpack.config.js`](../webpack.config.js), build output | High | Core build pipeline |
 | `webpack-cli` | CLI entry for webpack | `npm run build`, `npm run start` | Medium | Must stay compatible with webpack and dev server |
-| `webpack-dev-server` | Local dev server | `npm run start` | Medium | Requires modern Node |
+| `webpack-dev-server` | Local dev server | `npm run start` | Medium | Version 6 requires Node 22.15 or newer |
 | `babel-loader` + Babel presets/plugins | TS/JS/JSX transpilation | TS/React source compilation | High | Build breaks quickly if Babel config and packages drift |
 | `copy-webpack-plugin` | Copies static assets into `dist/` | `robots.txt`, favicons, resume, self-hosted images, social image | High | Modern versions require newer Node |
 | `html-webpack-plugin` | Renders `public/index.html` into final HTML | app shell, meta tags, preload tags | High | Drives HTML template output |
@@ -83,12 +83,12 @@ Current runtime policy:
 | `sass` + `sass-loader` | Compiles `.scss` modules | component/page styles | Medium | Current build still emits Sass deprecation warnings |
 | `preact` | React compatibility target | webpack aliases for `react` and `react-dom` | Medium | Used for bundle-size optimization; changing this affects framework behavior |
 | `react-photo-gallery` | Main gallery rendering dependency | photo grid and image presentation | High | Core site functionality, not just build infrastructure |
-| `webp-converter`, `image-size`, `sha1` | Photo preprocessing helpers | `scripts/create-photos.js` | Low to medium | Affect generated `src/photos/index.ts` and asset variants |
+| `webp-converter`, `image-size`, Node `crypto` | Photo preprocessing helpers | `scripts/create-photos.js` | Low to medium | Generate WebP assets, dimensions, and stable carousel route hashes for `src/photos/index.ts`; SHA-1 hashing uses Node's built-in crypto |
 
 ### Other dependency notes
 
-- `@types/react-netlify-form` and `@types/webpack-env` remain in the manifest even though they were not clearly required during the security pass
-- They were intentionally left in place because they were not part of the active security path
+- The `@types/*` packages are retained because they provide types for dependencies that do not bundle their own declarations
+- No `@types/*` package appeared as a vulnerability source in the dependency audit
 - `react`, `react-dom`, `react-router-dom`, and `preact` are a more coupled stack and should be changed carefully
 
 ## Output And Generated Assets
