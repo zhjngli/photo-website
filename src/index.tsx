@@ -22,8 +22,7 @@ window.gtag('config', gtag);
 
 ReactDOM.render(<Page />, document.querySelector('#root'));
 
-const hadServiceWorkerController =
-  'serviceWorker' in navigator && Boolean(navigator.serviceWorker.controller);
+const hadServiceWorkerController = 'serviceWorker' in navigator && Boolean(navigator.serviceWorker.controller);
 
 serviceWorkerRegistration.register();
 

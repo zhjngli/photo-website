@@ -1,7 +1,7 @@
 const fs = require('fs');
 const webp = require('webp-converter');
-const sizeOf = require('image-size');
-const sha1 = require('sha1');
+const { imageSize } = require('image-size');
+const createPhotoHash = require('./photo-hash');
 
 const photosDir = 'src/assets/photos';
 const photosTs = 'src/photos/index.ts';
@@ -15,7 +15,7 @@ const photos = fs
     const name = p.name.split('.');
     const nameWithoutExt = name[0];
     const alt = nameWithoutExt.split('-').slice(2).join(' ');
-    const hash = sha1(alt).substring(0, 6);
+    const hash = createPhotoHash(alt);
     return {
       alt: alt,
       hash: hash,
@@ -28,15 +28,17 @@ const photos = fs
 console.log(`All photos:\n${photos.map(JSON.stringify).join('\n')}\n\n`);
 
 // Convert existing jpegs to webps
-// webp.grant_permission();
 console.log(`Converting existing jpegs in ${photosDir} to webps.\n\n`);
-photos.forEach((p) => {
+webp.grant_permission();
+const conversions = photos.map((p) => {
   if (!fs.existsSync(`${photosDir}/${p.webpName}`)) {
-    const result = webp.cwebp(`${photosDir}/${p.jpegName}`, `${photosDir}/${p.webpName}`, '-q 90 -metadata all');
-    result.then((response) => {
-      console.log(response);
-    });
+    return webp
+      .cwebp(`${photosDir}/${p.jpegName}`, `${photosDir}/${p.webpName}`, '-q 90 -metadata all')
+      .then((response) => {
+        console.log(response);
+      });
   }
+  return Promise.resolve();
 });
 
 // Create content to write
@@ -63,7 +65,7 @@ const photosReverseIndex = photos.map((p, i) => `'${p.hash}': ${i}`).join(',\n')
 
 const photosArray = photos
   .map((p) => {
-    const dimensions = sizeOf(`${photosDir}/${p.jpegName}`);
+    const dimensions = imageSize(fs.readFileSync(`${photosDir}/${p.jpegName}`));
     return `{
       src: \`\$\{${p.jpegImportName}\}\`,
       webpSrc: \`\$\{${p.webpImportName}\}\`,
@@ -87,11 +89,13 @@ const content = [
   '] as PhotoProps<ExtendedPhotoProps>[];\n'
 ].join('\n');
 
-// Write content to photos.ts file
+// Write content to photos.ts file after all WebP conversions have succeeded.
 console.log(`Writing ${photosTs}:\n\n${content}`);
-try {
-  fs.writeFileSync(photosTs, content);
-} catch (err) {
-  console.error(`Error occurred when writing ${photosTs}: ${err}`);
-  process.exit(1);
-}
+Promise.all(conversions)
+  .then(() => {
+    fs.writeFileSync(photosTs, content);
+  })
+  .catch((err) => {
+    console.error(`Error occurred while generating photos: ${err}`);
+    process.exitCode = 1;
+  });
