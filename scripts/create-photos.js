@@ -2,85 +2,98 @@ const fs = require('fs');
 const webp = require('webp-converter');
 const { imageSize } = require('image-size');
 const createPhotoHash = require('./photo-hash');
+const { buildSrcSet, getResponsiveWidths } = require('./photo-variants');
 
 const photosDir = 'src/assets/photos';
 const photosTs = 'src/photos/index.ts';
+const webpOptions = '-q 90 -metadata all';
 
-// Read photos
 const photos = fs
   .readdirSync(photosDir, { withFileTypes: true })
-  .filter((p) => p.isFile() && p.name.endsWith('.jpg'))
+  .filter((photo) => photo.isFile() && photo.name.endsWith('.jpg'))
   .reverse()
-  .map((p, i) => {
-    const name = p.name.split('.');
-    const nameWithoutExt = name[0];
+  .map((photo, index) => {
+    const nameWithoutExt = photo.name.slice(0, -4);
     const alt = nameWithoutExt.split('-').slice(2).join(' ');
-    const hash = createPhotoHash(alt);
+    const dimensions = imageSize(fs.readFileSync(`${photosDir}/${photo.name}`));
+    const webpVariants = getResponsiveWidths(dimensions.width).map((width) => ({
+      width,
+      name: `${nameWithoutExt}-${width}.webp`,
+      importName: `webp${index}_${width}`
+    }));
+
     return {
-      alt: alt,
-      hash: hash,
-      jpegName: p.name,
-      jpegImportName: `jpeg${i}`,
-      webpName: nameWithoutExt.concat('.webp'),
-      webpImportName: `webp${i}`
+      alt,
+      dimensions,
+      hash: createPhotoHash(alt),
+      jpegName: photo.name,
+      jpegImportName: `jpeg${index}`,
+      nameWithoutExt,
+      webpName: `${nameWithoutExt}.webp`,
+      webpImportName: `webp${index}`,
+      webpVariants
     };
   });
-console.log(`All photos:\n${photos.map(JSON.stringify).join('\n')}\n\n`);
 
-// Convert existing jpegs to webps
+console.log(`All photos:\n${photos.map(JSON.stringify).join('\n')}\n\n`);
 console.log(`Converting existing jpegs in ${photosDir} to webps.\n\n`);
 webp.grant_permission();
-const conversions = photos.map((p) => {
-  if (!fs.existsSync(`${photosDir}/${p.webpName}`)) {
-    return webp
-      .cwebp(`${photosDir}/${p.jpegName}`, `${photosDir}/${p.webpName}`, '-q 90 -metadata all')
-      .then((response) => {
-        console.log(response);
-      });
+
+function convertIfMissing(photo, webpName, options) {
+  const outputPath = `${photosDir}/${webpName}`;
+  if (fs.existsSync(outputPath)) {
+    return Promise.resolve();
   }
-  return Promise.resolve();
-});
 
-// Create content to write
+  return webp.cwebp(`${photosDir}/${photo.jpegName}`, outputPath, options).then((response) => {
+    console.log(response);
+  });
+}
+
+const conversions = photos.flatMap((photo) => [
+  convertIfMissing(photo, photo.webpName, webpOptions),
+  ...photo.webpVariants.map((variant) =>
+    convertIfMissing(photo, variant.name, `${webpOptions} -resize ${variant.width} 0`)
+  )
+]);
+
 const importStatements = photos
-  .map((p) => {
-    return `import ${p.jpegImportName} from '../assets/photos/${p.jpegName}';\nimport ${p.webpImportName} from '../assets/photos/${p.webpName}';`;
-  })
+  .flatMap((photo) => [
+    `import ${photo.jpegImportName} from '../assets/photos/${photo.jpegName}';`,
+    `import ${photo.webpImportName} from '../assets/photos/${photo.webpName}';`,
+    ...photo.webpVariants.map((variant) => `import ${variant.importName} from '../assets/photos/${variant.name}';`)
+  ])
   .join('\n');
-const constants = `
-import { PhotoProps } from 'react-photo-gallery';
-
-export type ExtendedPhotoProps = { webpSrc?: string; hash?: string };
-
-const defaultSizes = [
-  \`
-  (min-width: 480px) 50vw,
-  (min-width: 1024px) 33.3vw,
-  (max-width: 480px) 90vw
-  \`
-];
-`;
-
-const photosReverseIndex = photos.map((p, i) => `'${p.hash}': ${i}`).join(',\n');
-
+const photosReverseIndex = photos.map((photo, index) => `'${photo.hash}': ${index}`).join(',\n');
 const photosArray = photos
-  .map((p) => {
-    const dimensions = imageSize(fs.readFileSync(`${photosDir}/${p.jpegName}`));
+  .map((photo) => {
+    const candidates = [
+      ...photo.webpVariants.map((variant) => ({
+        src: `\${${variant.importName}}`,
+        width: variant.width
+      })),
+      { src: `\${${photo.webpImportName}}`, width: photo.dimensions.width }
+    ];
+    const srcSet = buildSrcSet(candidates);
+
     return `{
-      src: \`\$\{${p.jpegImportName}\}\`,
-      webpSrc: \`\$\{${p.webpImportName}\}\`,
-      alt: '${p.alt}',
-      hash: '${p.hash}',
-      sizes: defaultSizes,
-      width: ${dimensions.width},
-      height: ${dimensions.height}
+      src: \`\$\{${photo.jpegImportName}\}\`,
+      webpSrc: \`\$\{${photo.webpImportName}\}\`,
+      webpSrcSet: \`${srcSet}\`,
+      alt: '${photo.alt}',
+      hash: '${photo.hash}',
+      width: ${photo.dimensions.width},
+      height: ${photo.dimensions.height}
     }`;
   })
   .join(',');
 
 const content = [
   importStatements,
-  constants,
+  "import { PhotoProps } from 'react-photo-gallery';",
+  '',
+  'export type ExtendedPhotoProps = { webpSrc?: string; webpSrcSet?: string; hash?: string };',
+  '',
   'export const photosReverseIndex = {',
   photosReverseIndex,
   '} as Record<string, number>;\n',
@@ -89,13 +102,12 @@ const content = [
   '] as PhotoProps<ExtendedPhotoProps>[];\n'
 ].join('\n');
 
-// Write content to photos.ts file after all WebP conversions have succeeded.
 console.log(`Writing ${photosTs}:\n\n${content}`);
 Promise.all(conversions)
   .then(() => {
     fs.writeFileSync(photosTs, content);
   })
-  .catch((err) => {
-    console.error(`Error occurred while generating photos: ${err}`);
+  .catch((error) => {
+    console.error(`Error occurred while generating photos: ${error}`);
     process.exitCode = 1;
   });

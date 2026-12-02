@@ -25,6 +25,9 @@
 .vscode
 *.code-workspace
 
+# local git worktrees
+/.worktrees/
+
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
