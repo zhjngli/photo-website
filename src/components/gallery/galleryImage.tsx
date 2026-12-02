@@ -46,7 +46,12 @@ export default function GalleryImage(renderImageProps: RenderImageProps<Extended
         onClick={(event) => clickHandler(event, { ...photo, index: renderImageProps.index })}
       >
         <NavLink to={getCarouselPagePath(renderImageProps.index)}>
-          <Image {...photo} pictureStyle={style.image} imageStyle={style.image} />
+          <Image
+            {...photo}
+            sizes={`${Math.round(photo.width)}px`}
+            pictureStyle={style.image}
+            imageStyle={style.image}
+          />
           <div className={style.overlay}>{/* <span className={style.overlayAlt}>{photo.alt}</span> */}</div>
         </NavLink>
       </div>

@@ -125,7 +125,7 @@ class Carousel extends React.Component<CarouselProps> {
                 }`}
                 key={photo.src}
               >
-                <Image {...photo} pictureStyle={style.picture} imageStyle={style.image} />
+                <Image {...photo} sizes="100vw" pictureStyle={style.picture} imageStyle={style.image} />
               </span>
             ))}
           </div>

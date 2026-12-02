@@ -63,6 +63,14 @@ function registerValidSW(swUrl: string, config?: Config) {
   navigator.serviceWorker
     .register(swUrl)
     .then((registration) => {
+      navigator.serviceWorker.ready.then((readyRegistration) => {
+        const requestBackgroundImageCache = () => {
+          readyRegistration.active?.postMessage({ type: 'CACHE_IMAGES' });
+        };
+        window.setTimeout(requestBackgroundImageCache, 3000);
+        window.addEventListener('online', requestBackgroundImageCache);
+      });
+
       registration.onupdatefound = () => {
         const installingWorker = registration.installing;
         if (installingWorker == null) {
@@ -71,9 +79,8 @@ function registerValidSW(swUrl: string, config?: Config) {
         installingWorker.onstatechange = () => {
           if (installingWorker.state === 'installed') {
             if (navigator.serviceWorker.controller) {
-              // At this point, the updated precached content has been fetched,
-              // but the previous service worker will still serve the older
-              // content until all client tabs are closed.
+              // The new shell is ready; images are still cached in the background.
+              // Existing tabs remain on the previous worker until they are closed.
               console.log(
                 'New content is available and will be used when all ' +
                   'tabs for this page are closed. See https://cra.link/PWA.'
@@ -84,10 +91,8 @@ function registerValidSW(swUrl: string, config?: Config) {
                 config.onUpdate(registration);
               }
             } else {
-              // At this point, everything has been precached.
-              // It's the perfect time to display a
-              // "Content is cached for offline use." message.
-              console.log('Content is cached for offline use.');
+              // The shell is cached now; photo assets are cached in the background.
+              console.log('The app shell is cached; photos are being cached in the background.');
 
               // Execute callback
               if (config && config.onSuccess) {

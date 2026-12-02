@@ -7,9 +7,11 @@ type StyledImageProps = PhotoProps<ExtendedPhotoProps> & { pictureStyle: string;
 
 class Image extends React.Component<StyledImageProps> {
   render(): React.ReactNode {
+    const imageSizes = Array.isArray(this.props.sizes) ? this.props.sizes.join(', ') : this.props.sizes;
+
     return (
       <picture className={this.props.pictureStyle}>
-        <source srcSet={this.props.webpSrc} type="image/webp" />
+        <source srcSet={this.props.webpSrcSet || this.props.webpSrc} sizes={imageSizes} type="image/webp" />
         <source srcSet={this.props.src} type="image/jpeg" />
         <img
           loading="lazy"
