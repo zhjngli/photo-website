@@ -16,7 +16,7 @@
     "rebuild": "npm run clean; npm run build",
     "reinstall": "npm run clean-packages && rm package-lock.json && npm install",
     "start": "npm run create-photos && webpack serve --mode development --env development",
-    "test": "node --test scripts/photo-hash.test.js"
+    "test": "node --test scripts/photo-hash.test.js scripts/image-rendering.test.js"
   },
   "browserslist": {
     "production": [
