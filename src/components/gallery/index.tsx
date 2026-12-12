@@ -19,10 +19,10 @@ enum GalleryDirection {
   Col = 'column'
 }
 
-// react-photo-gallery mutates photo dimensions during row layout; keep canonical photo metadata intact for the carousel.
-const galleryPhotos = photos.map((photo) => ({ ...photo }));
-
 class PhotoGallery extends React.Component<Record<string, never>, GalleryState> {
+  // react-photo-gallery mutates photo dimensions during row layout; keep canonical metadata intact for the carousel.
+  private readonly galleryPhotos = photos.map((photo) => ({ ...photo }));
+
   constructor(props: Record<string, never>) {
     super(props);
 
@@ -57,7 +57,7 @@ class PhotoGallery extends React.Component<Record<string, never>, GalleryState> 
       <FadeIn>
         <main className={commonStyle.unselectable}>
           <Gallery
-            photos={galleryPhotos}
+            photos={this.galleryPhotos}
             direction={this.state.galleryDirection}
             columns={1}
             renderImage={GalleryImage}
