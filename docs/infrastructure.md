@@ -21,20 +21,15 @@ The worker is generated instead of being a fully static hand-written file becaus
 
 - Main production build command: `npm run build`
 - That runs:
-  - `npm test` first, through npm's `prebuild` lifecycle hook
   - `npm run create-photos`
   - `webpack --mode production`
-  - service-worker generation from the emitted build assets
-- Netlify invokes the same npm build lifecycle, so tests must pass before a deploy build proceeds.
 - Dev server command: `npm run start`
 
 ### Generated photos step
 
 - [`scripts/create-photos.js`](../scripts/create-photos.js) scans `src/assets/photos/*.jpg`
-- It creates missing full-size `.webp` versions and responsive 640px / 1280px WebP variants when those widths are smaller than the source
-- It rewrites [`src/photos/index.ts`](../src/photos/index.ts) with imports, dimensions, hashes, responsive WebP source sets, and gallery metadata
-- The browser chooses a WebP candidate from `srcset` and `sizes`; the original JPEG remains the fallback
-- Webpack emits imported photo files with content-hashed URLs, so changing a generated photo naturally changes its URL
+- It creates missing `.webp` versions
+- It rewrites [`src/photos/index.ts`](../src/photos/index.ts) with imports, dimensions, hashes, and gallery metadata
 
 This means:
 - `src/photos/index.ts` is generated content, not hand-maintained content
@@ -88,7 +83,7 @@ Current runtime policy:
 | `sass` + `sass-loader` | Compiles `.scss` modules | component/page styles | Medium | Current build still emits Sass deprecation warnings |
 | `preact` | React compatibility target | webpack aliases for `react` and `react-dom` | Medium | Used for bundle-size optimization; changing this affects framework behavior |
 | `react-photo-gallery` | Main gallery rendering dependency | photo grid and image presentation | High | Core site functionality, not just build infrastructure |
-| `webp-converter`, `image-size`, Node `crypto` | Photo preprocessing helpers | `scripts/create-photos.js` and `scripts/photo-variants.js` | Low to medium | Generate full-size and responsive WebP assets, dimensions, source sets, and stable carousel route hashes for `src/photos/index.ts`; SHA-1 hashing uses Node's built-in crypto |
+| `webp-converter`, `image-size`, Node `crypto` | Photo preprocessing helpers | `scripts/create-photos.js` | Low to medium | Generate WebP assets, dimensions, and stable carousel route hashes for `src/photos/index.ts`; SHA-1 hashing uses Node's built-in crypto |
 
 ### Other dependency notes
 
@@ -137,13 +132,9 @@ Static/copied files are handled by [`copy-webpack-plugin`](../webpack.config.js)
 - `public/index.html` links a web manifest and touch icons
 - [`src/index.tsx`](../src/index.tsx) registers the service worker in production
 - the production build generates `dist/service-worker.js` from [`scripts/create-service-worker.js`](../scripts/create-service-worker.js)
-- service-worker generation separates app-shell URLs from image URLs
-- install precaches the app shell; after the worker is ready, the client requests background image caching in batches, and same-origin image requests are also cached at runtime
-- background image caching is retried on a later page load or when the browser comes online
-- the shell can work offline before image downloads finish, but complete offline photo coverage is available only after background caching completes; interrupted downloads can leave partial image coverage until a retry
-- older cached images are migrated during worker upgrades
+- the service worker caches same-origin app shell and portfolio assets for offline use
 
-The current build places roughly 21 MiB of image assets in the background image set; this varies with the photo collection and generated variants. The site therefore keeps installability-related metadata and an active custom offline-cache layer, without relying on Workbox.
+The site therefore keeps installability-related metadata and an active custom offline-cache layer, without relying on Workbox.
 
 ## Netlify Operational Notes
 
@@ -187,7 +178,6 @@ Before changing dependency, build, or deploy infrastructure, check these first:
   - [`public/robots.txt`](../public/robots.txt)
 - If changing photo ingestion/output:
   - [`scripts/create-photos.js`](../scripts/create-photos.js)
-  - [`scripts/photo-variants.js`](../scripts/photo-variants.js)
   - [`src/photos/index.ts`](../src/photos/index.ts)
 - If changing Netlify behavior:
   - repo config in [`netlify.toml`](../netlify.toml)
@@ -199,7 +189,5 @@ Before changing dependency, build, or deploy infrastructure, check these first:
   - current Netlify Lighthouse and Prerender UI-managed settings
 - If changing service-worker behavior:
   - [`scripts/create-service-worker.js`](../scripts/create-service-worker.js)
-  - [`scripts/service-worker-template.js`](../scripts/service-worker-template.js)
-  - [`scripts/service-worker.test.js`](../scripts/service-worker.test.js)
-  - [`src/serviceWorkerRegistration.ts`](../src/serviceWorkerRegistration.ts)
+  - [`src/index.tsx`](../src/index.tsx)
   - local offline verification from a static server after `npm run build`
